@@ -1,20 +1,17 @@
-"""Credit score classification using past scores of known customers.
-Put train.csv and test.csv beside this file, then: python credit_score_model_v2.py
-Customers with a past score get their latest one; others get the model's prediction.
-"""
+
 import numpy as np
 import pandas as pd
 from sklearn.ensemble import RandomForestClassifier
 from sklearn.metrics import accuracy_score, f1_score, classification_report, confusion_matrix
 
 SEED = 42
-# plausible ranges: anything outside is a data-entry error
+
 BOUNDS = {"Age": (14, 100), "Annual_Income": (0, 300_000), "Num_Bank_Accounts": (0, 15),
           "Num_Credit_Card": (0, 15), "Interest_Rate": (1, 40), "Num_of_Loan": (0, 10),
           "Num_of_Delayed_Payment": (0, 40), "Num_Credit_Inquiries": (0, 30),
           "Total_EMI_per_month": (0, 3000), "Amount_invested_monthly": (0, 5000),
           "Monthly_Balance": (0, 5000)}
-# values that should be (nearly) the same for one person across months
+
 STABLE = ["Age", "Annual_Income", "Monthly_Inhand_Salary", "Num_Bank_Accounts", "Num_Credit_Card",
           "Interest_Rate", "Num_of_Loan", "Num_Credit_Inquiries", "Outstanding_Debt",
           "Total_EMI_per_month"]
@@ -36,17 +33,17 @@ def clean(path):
         df["Loan_" + c] = df["Type_of_Loan"].fillna("").str.count(c)
     for c in CATS:
         df[c] = df[c].replace({"_": np.nan, "_______": np.nan, "!@9#%8": np.nan, "NM": np.nan})
-    # repair using the same customer's other rows (features only, never the label)
+  
     g = df["Customer_ID"]
     for c in STABLE:
         med = df.groupby(g)[c].transform("median")
-        # replace missing values and wild in-range typos
+       
         bad = df[c].isna() | ((df[c] - med).abs() > 0.5 * med.abs() + 2)
         df.loc[bad, c] = med[bad]
     for c in ["Occupation", "Credit_Mix"]:
         mode = df.dropna(subset=[c]).groupby("Customer_ID")[c].agg(lambda s: s.mode().iat[0])
         df[c] = df[c].fillna(g.map(mode))
-    # history grows one month per row, so recover gaps from the month number
+   
     m = pd.to_datetime(df["Month"], format="%B").dt.month
     start = (df["Credit_History_Months"] - m).groupby(g).transform("median")
     df["Credit_History_Months"] = df["Credit_History_Months"].fillna(start + m)
